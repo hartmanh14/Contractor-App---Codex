@@ -3,6 +3,7 @@ import { useApp } from "@/store/AppContext";
 import { TRADES, TRADE_VETTING_TIPS, HIRING_RED_FLAGS, HIRING_CONTRACT_MUSTS, REFERENCE_QUESTIONS } from "@/lib/constants";
 import { StatusBadge, Stars, Pill, Modal } from "@/components/ui";
 import { card, btnPrimary, btnSm } from "@/styles/theme";
+import { calculateSubScore } from "@/lib/subScoring";
 import SubForm from "./SubForm";
 
 const VETTING_TABS = ["Pre-Hire Checklist", "Contract Must-Haves", "Reference Questions", "Red Flags"];
@@ -15,15 +16,15 @@ function VettingGuide({ sub, onClose }) {
     {
       items: [
         "Verify the license number at your state's contractor licensing board website",
-        "Request a Certificate of Insurance (COI) directly from their carrier — not a copy",
+        "Request a Certificate of Insurance (COI) directly from their carrier, not a copy",
         "Confirm general liability coverage is at least $1,000,000",
         "Confirm they carry workers' compensation for all employees on your job",
-        "Get at least 2–3 competing quotes before deciding",
+        "Get at least 2-3 competing quotes before deciding",
         "Check Google, BBB, and Houzz reviews using the company's legal business name",
-        "Call 2–3 references from jobs completed in the last 2 years",
+        "Call 2-3 references from jobs completed in the last 2 years",
         "Confirm they pull all required permits in their name",
-        "Review the contract thoroughly — use the Contract Review tool",
-        ...tradeTips.map(t => t),
+        "Review the contract thoroughly and use the Contract Review tool",
+        ...tradeTips.map((tip) => tip),
       ],
       color: "#3b82f6",
     },
@@ -43,26 +44,40 @@ function VettingGuide({ sub, onClose }) {
           <button onClick={onClose} style={{ background: "none", border: "none", color: "#64748b", fontSize: 22, cursor: "pointer" }}>×</button>
         </div>
 
-        {/* Tabs */}
         <div style={{ display: "flex", gap: 6, marginBottom: 20, flexWrap: "wrap" }}>
-          {VETTING_TABS.map((t, i) => (
-            <button key={t} onClick={() => setActiveTab(i)} style={{
-              padding: "6px 12px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none",
-              background: activeTab === i ? tabContent[i].color + "22" : "#1e293b",
-              color: activeTab === i ? tabContent[i].color : "#64748b",
-            }}>{t}</button>
+          {VETTING_TABS.map((tab, index) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(index)}
+              style={{
+                padding: "6px 12px",
+                borderRadius: 8,
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: "pointer",
+                border: "none",
+                background: activeTab === index ? `${tabContent[index].color}22` : "#1e293b",
+                color: activeTab === index ? tabContent[index].color : "#64748b",
+              }}
+            >
+              {tab}
+            </button>
           ))}
         </div>
 
-        {/* Tab content */}
         <div>
-          {tabContent[activeTab].items.map((item, i) => (
-            <div key={i} style={{
-              display: "flex", gap: 12, padding: "10px 0",
-              borderBottom: i < tabContent[activeTab].items.length - 1 ? "1px solid #1e293b" : "none",
-            }}>
+          {tabContent[activeTab].items.map((item, index) => (
+            <div
+              key={index}
+              style={{
+                display: "flex",
+                gap: 12,
+                padding: "10px 0",
+                borderBottom: index < tabContent[activeTab].items.length - 1 ? "1px solid #1e293b" : "none",
+              }}
+            >
               <span style={{ color: tabContent[activeTab].color, flexShrink: 0, fontWeight: 700, marginTop: 1 }}>
-                {activeTab === 3 ? "✗" : activeTab === 2 ? `${i + 1}.` : "✓"}
+                {activeTab === 3 ? "×" : activeTab === 2 ? `${index + 1}.` : "✓"}
               </span>
               <span style={{ fontSize: 13, color: "#e2e8f0", lineHeight: 1.6 }}>{item}</span>
             </div>
@@ -74,7 +89,7 @@ function VettingGuide({ sub, onClose }) {
         </div>
 
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
-          <button onClick={onClose} style={{ ...btnPrimary }}>Got it</button>
+          <button onClick={onClose} style={btnPrimary}>Got it</button>
         </div>
       </div>
     </div>
@@ -87,98 +102,168 @@ export default function Subs() {
   const [vettingTarget, setVettingTarget] = useState(null);
 
   function saveForm() {
-    setSubs(prev =>
-      prev.find(s => s.id === form.id)
-        ? prev.map(s => s.id === form.id ? form : s)
+    setSubs((prev) =>
+      prev.find((sub) => sub.id === form.id)
+        ? prev.map((sub) => (sub.id === form.id ? form : sub))
         : [...prev, form]
     );
     setForm(null);
   }
 
   const newSubTemplate = {
-    id: Date.now(), name: "", trade: TRADES[0], phone: "", email: "",
-    licensed: false, insured: false, rating: 3, status: "potential", notes: "",
-    licenseNum: "", insuranceExpiry: "", yearsExp: "", referencesChecked: false,
+    id: Date.now(),
+    name: "",
+    trade: TRADES[0],
+    phone: "",
+    email: "",
+    licensed: false,
+    insured: false,
+    rating: 3,
+    status: "potential",
+    notes: "",
+    licenseNum: "",
+    insuranceExpiry: "",
+    yearsExp: "",
+    referencesChecked: false,
+    googleRating: null,
+    googleReviews: 0,
+    bbbRating: null,
+    bbbAccredited: false,
+    responsiveness: 0,
+    quoteClarity: 0,
+    quoteRequested: false,
+    quoteReceived: false,
+    quoteSentDate: "",
+    quoteReceivedDate: "",
   };
 
-  function vetScore(s) {
-    let score = 0;
-    if (s.licensed) score++;
-    if (s.insured) score++;
-    if (s.licenseNum) score++;
-    if (s.referencesChecked) score++;
-    if (s.insuranceExpiry) score++;
-    return score;
-  }
+  const sortedSubs = [...subs].sort(
+    (a, b) => calculateSubScore(b).total - calculateSubScore(a).total
+  );
 
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
         <div style={{ fontSize: 12, color: "#64748b" }}>{subs.length} subcontractors</div>
         <div style={{ display: "flex", gap: 8 }}>
-          <button onClick={() => goToHire("find")} style={{ ...btnSm, color: "#3b82f6" }}>🔍 Find Subs</button>
+          <button onClick={() => goToHire("find")} style={{ ...btnSm, color: "#3b82f6" }}>Find Subs</button>
           <button onClick={() => setForm(newSubTemplate)} style={btnPrimary}>+ Add Manually</button>
         </div>
       </div>
 
       <div style={{ display: "grid", gap: 14 }}>
-        {subs.map(s => {
-          const score = vetScore(s);
-          const vetColor = score >= 4 ? "#22c55e" : score >= 2 ? "#f59e0b" : "#ef4444";
+        {sortedSubs.map((sub) => {
+          const score = calculateSubScore(sub);
+
           return (
-            <div key={s.id} style={card}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+            <div key={sub.id} style={card}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 14 }}>
                 <div>
-                  <div style={{ fontSize: 17, fontWeight: 800, color: "#e2e8f0" }}>{s.name}</div>
-                  <div style={{ fontSize: 13, color: "#64748b" }}>{s.trade}</div>
-                  {s.yearsExp && <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>{s.yearsExp} yrs experience</div>}
+                  <div style={{ fontSize: 17, fontWeight: 800, color: "#e2e8f0" }}>{sub.name}</div>
+                  <div style={{ fontSize: 13, color: "#64748b" }}>{sub.trade}</div>
+                  {sub.yearsExp && <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>{sub.yearsExp} yrs experience</div>}
                 </div>
+
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <StatusBadge s={s.status} />
-                  <Stars n={s.rating} />
+                  <StatusBadge s={sub.status} />
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: score.color }}>{score.total}/100</div>
+                    <div style={{ fontSize: 11, color: score.color }}>{score.label}</div>
+                  </div>
                 </div>
+              </div>
+
+              <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 10, alignItems: "center" }}>
+                <div style={{ fontSize: 12, color: "#94a3b8" }}>Public rating</div>
+                <Stars n={sub.googleRating ?? sub.rating} />
+                {sub.googleRating && (
+                  <div style={{ fontSize: 12, color: "#64748b" }}>
+                    {sub.googleRating} from {sub.googleReviews || 0} reviews
+                  </div>
+                )}
               </div>
 
               <div style={{ display: "flex", gap: 20, margin: "10px 0", flexWrap: "wrap" }}>
-                {s.phone && <a href={`tel:${s.phone}`} style={{ fontSize: 13, color: "#94a3b8", textDecoration: "none" }}>📞 {s.phone}</a>}
-                {s.email && <a href={`mailto:${s.email}`} style={{ fontSize: 13, color: "#94a3b8", textDecoration: "none" }}>✉ {s.email}</a>}
+                {sub.phone && <a href={`tel:${sub.phone}`} style={{ fontSize: 13, color: "#94a3b8", textDecoration: "none" }}>📞 {sub.phone}</a>}
+                {sub.email && <a href={`mailto:${sub.email}`} style={{ fontSize: 13, color: "#94a3b8", textDecoration: "none" }}>✉ {sub.email}</a>}
               </div>
 
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <Pill label="Licensed" ok={s.licensed} />
-                <Pill label="Insured" ok={s.insured} />
-                {s.referencesChecked && <Pill label="Refs Checked" ok={true} />}
+                <Pill label="Licensed" ok={sub.licensed} />
+                <Pill label="Insured" ok={sub.insured} />
+                {sub.referencesChecked && <Pill label="Refs Checked" ok={true} />}
+                {sub.bbbAccredited && <Pill label="BBB Accredited" ok={true} />}
+                {sub.quoteRequested && <Pill label="Quote Requested" ok={true} />}
+                {sub.quoteReceived && <Pill label="Quote Received" ok={true} />}
               </div>
 
-              {s.licenseNum && (
+              {sub.licenseNum && (
                 <div style={{ marginTop: 8, fontSize: 12, color: "#475569" }}>
-                  License: <span style={{ color: "#94a3b8" }}>{s.licenseNum}</span>
+                  License: <span style={{ color: "#94a3b8" }}>{sub.licenseNum}</span>
                 </div>
               )}
 
-              {s.insuranceExpiry && (
+              {sub.insuranceExpiry && (
                 <div style={{ marginTop: 4, fontSize: 12, color: "#475569" }}>
-                  Insurance expires: <span style={{ color: new Date(s.insuranceExpiry) < new Date() ? "#ef4444" : "#94a3b8" }}>{s.insuranceExpiry}</span>
+                  Insurance expires: <span style={{ color: new Date(sub.insuranceExpiry) < new Date() ? "#ef4444" : "#94a3b8" }}>{sub.insuranceExpiry}</span>
                 </div>
               )}
 
-              {/* Vetting score bar */}
+              {(sub.quoteSentDate || sub.quoteReceivedDate) && (
+                <div style={{ marginTop: 4, fontSize: 12, color: "#475569", display: "flex", gap: 14, flexWrap: "wrap" }}>
+                  {sub.quoteSentDate && (
+                    <span>
+                      Quote requested: <span style={{ color: "#94a3b8" }}>{sub.quoteSentDate}</span>
+                    </span>
+                  )}
+                  {sub.quoteReceivedDate && (
+                    <span>
+                      Quote received: <span style={{ color: "#94a3b8" }}>{sub.quoteReceivedDate}</span>
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8, marginTop: 12 }}>
+                {score.breakdown.map((item) => (
+                  <div key={item.key} style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 10, padding: "10px 12px" }}>
+                    <div style={{ fontSize: 11, color: "#64748b", textTransform: "uppercase", letterSpacing: ".06em" }}>{item.label}</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: "#e2e8f0", marginTop: 4 }}>{item.score}/{item.max}</div>
+                  </div>
+                ))}
+              </div>
+
               <div style={{ marginTop: 10 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                  <div style={{ fontSize: 11, color: "#475569", fontWeight: 700, textTransform: "uppercase", letterSpacing: ".06em" }}>Vetting</div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: vetColor }}>{score}/5 items</div>
+                  <div style={{ fontSize: 11, color: "#475569", fontWeight: 700, textTransform: "uppercase", letterSpacing: ".06em" }}>Overall score</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: score.color }}>{score.total}/100</div>
                 </div>
                 <div style={{ height: 4, background: "#1e293b", borderRadius: 99, overflow: "hidden" }}>
-                  <div style={{ height: "100%", width: `${(score / 5) * 100}%`, background: vetColor, borderRadius: 99, transition: "width .4s" }} />
+                  <div style={{ height: "100%", width: `${score.total}%`, background: score.color, borderRadius: 99, transition: "width .4s" }} />
                 </div>
               </div>
 
-              {s.notes && <div style={{ marginTop: 10, fontSize: 13, color: "#64748b", fontStyle: "italic" }}>"{s.notes}"</div>}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 }}>
+                <div style={{ background: "#052e16", border: "1px solid #166534", borderRadius: 10, padding: "10px 12px" }}>
+                  <div style={{ fontSize: 11, color: "#86efac", textTransform: "uppercase", letterSpacing: ".06em", marginBottom: 6 }}>Strengths</div>
+                  <div style={{ fontSize: 12, color: "#dcfce7", lineHeight: 1.6 }}>
+                    {score.positives.length ? score.positives.join(" · ") : "No strong signals yet"}
+                  </div>
+                </div>
+                <div style={{ background: "#451a03", border: "1px solid #92400e", borderRadius: 10, padding: "10px 12px" }}>
+                  <div style={{ fontSize: 11, color: "#fcd34d", textTransform: "uppercase", letterSpacing: ".06em", marginBottom: 6 }}>Watchouts</div>
+                  <div style={{ fontSize: 12, color: "#fde68a", lineHeight: 1.6 }}>
+                    {score.cautions.length ? score.cautions.join(" · ") : "No obvious watchouts"}
+                  </div>
+                </div>
+              </div>
+
+              {sub.notes && <div style={{ marginTop: 10, fontSize: 13, color: "#64748b", fontStyle: "italic" }}>"{sub.notes}"</div>}
 
               <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-                <button onClick={() => setVettingTarget(s)} style={{ ...btnSm, color: "#3b82f6" }}>Hire Guide</button>
-                <button onClick={() => setForm(s)} style={btnSm}>Edit</button>
-                <button onClick={() => setSubs(prev => prev.filter(x => x.id !== s.id))} style={{ ...btnSm, color: "#ef4444" }}>Remove</button>
+                <button onClick={() => setVettingTarget(sub)} style={{ ...btnSm, color: "#3b82f6" }}>Hire Guide</button>
+                <button onClick={() => setForm(sub)} style={btnSm}>Edit</button>
+                <button onClick={() => setSubs((prev) => prev.filter((item) => item.id !== sub.id))} style={{ ...btnSm, color: "#ef4444" }}>Remove</button>
               </div>
             </div>
           );

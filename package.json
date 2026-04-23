@@ -8,7 +8,8 @@
     "server": "node server/index.mjs",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint src --ext js,jsx --report-unused-disable-directives --max-warnings 0"
+    "lint": "eslint src --ext js,jsx --report-unused-disable-directives --max-warnings 0",
+    "resume": "powershell -ExecutionPolicy Bypass -File ./scripts/resume.ps1"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

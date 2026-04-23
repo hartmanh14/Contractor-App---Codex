@@ -3,6 +3,24 @@ import { input, lbl } from "@/styles/theme";
 
 export default function SubForm({ form, setForm }) {
   function setF(key, val) { setForm(f => ({ ...f, [key]: val })); }
+  function setQuoteRequested(nextValue) {
+    setForm((current) => ({
+      ...current,
+      quoteRequested: nextValue,
+      quoteSentDate: nextValue ? current.quoteSentDate : "",
+      quoteReceived: nextValue ? current.quoteReceived : false,
+      quoteReceivedDate: nextValue ? current.quoteReceivedDate : "",
+    }));
+  }
+
+  function setQuoteReceived(nextValue) {
+    setForm((current) => ({
+      ...current,
+      quoteRequested: nextValue ? true : current.quoteRequested,
+      quoteReceived: nextValue,
+      quoteReceivedDate: nextValue ? current.quoteReceivedDate : "",
+    }));
+  }
 
   return (
     <div>
@@ -30,6 +48,23 @@ export default function SubForm({ form, setForm }) {
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 4 }}>
         <div>
+          <label style={lbl}>Responsiveness</label>
+          <select style={input} value={form.responsiveness || 0} onChange={e => setF("responsiveness", +e.target.value)}>
+            <option value={0}>Not rated yet</option>
+            {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+        <div>
+          <label style={lbl}>Quote Clarity</label>
+          <select style={input} value={form.quoteClarity || 0} onChange={e => setF("quoteClarity", +e.target.value)}>
+            <option value={0}>Not rated yet</option>
+            {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 4 }}>
+        <div>
           <label style={lbl}>License Number</label>
           <input style={input} value={form.licenseNum || ""} onChange={e => setF("licenseNum", e.target.value)} placeholder="e.g. EC-2024-8812" />
         </div>
@@ -42,6 +77,27 @@ export default function SubForm({ form, setForm }) {
       <label style={lbl}>Insurance Expiry Date</label>
       <input type="date" style={input} value={form.insuranceExpiry || ""} onChange={e => setF("insuranceExpiry", e.target.value)} />
 
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 4 }}>
+        <div>
+          <label style={lbl}>Quote Requested Date</label>
+          <input
+            type="date"
+            style={input}
+            value={form.quoteSentDate || ""}
+            onChange={e => setF("quoteSentDate", e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={lbl}>Quote Received Date</label>
+          <input
+            type="date"
+            style={input}
+            value={form.quoteReceivedDate || ""}
+            onChange={e => setF("quoteReceivedDate", e.target.value)}
+          />
+        </div>
+      </div>
+
       <div style={{ display: "flex", gap: 24, marginTop: 14, marginBottom: 12, flexWrap: "wrap" }}>
         <label style={{ color: "#e2e8f0", fontSize: 14 }}>
           <input type="checkbox" checked={!!form.licensed} onChange={e => setF("licensed", e.target.checked)} />{" "}Licensed
@@ -51,6 +107,12 @@ export default function SubForm({ form, setForm }) {
         </label>
         <label style={{ color: "#e2e8f0", fontSize: 14 }}>
           <input type="checkbox" checked={!!form.referencesChecked} onChange={e => setF("referencesChecked", e.target.checked)} />{" "}References Checked
+        </label>
+        <label style={{ color: "#e2e8f0", fontSize: 14 }}>
+          <input type="checkbox" checked={!!form.quoteRequested} onChange={e => setQuoteRequested(e.target.checked)} />{" "}Quote Requested
+        </label>
+        <label style={{ color: "#e2e8f0", fontSize: 14 }}>
+          <input type="checkbox" checked={!!form.quoteReceived} onChange={e => setQuoteReceived(e.target.checked)} />{" "}Quote Received
         </label>
       </div>
 
